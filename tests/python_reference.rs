@@ -572,6 +572,16 @@ for l in sys.stdin:
     // of them differently; there only the verdict (valid, invalid) is compared, and the
     // count of differing texts is printed.
     let exact = version.starts_with("3.14.");
+    // Python 3.15's tomllib reads TOML 1.1.0, which adds the `\xHH` and `\e` string escapes;
+    // argv-gate reads TOML 1.0, like tomllib 3.11 to 3.14. On 3.15 a document this tomllib
+    // reads may be one argv-gate calls invalid, the safe side (every script is denied).
+    // Those are counted and printed; the other direction still fails the test.
+    let toml_1_1 = version
+        .split('.')
+        .nth(1)
+        .and_then(|m| m.parse::<u32>().ok())
+        >= Some(15);
+    let mut newer_reads: Vec<String> = Vec::new();
     let mut worded_differently = 0;
     let mut older_reads_deep_key: Option<String> = None;
     assert_eq!(want.len(), docs.len());
@@ -593,6 +603,9 @@ for l in sys.stdin:
                     rest,
                     "{doc:?}"
                 );
+            }
+            Err(toml::Error::Invalid { .. }) if toml_1_1 && tag == "OK" => {
+                newer_reads.push(doc.clone());
             }
             Err(toml::Error::Invalid { message }) => {
                 invalid += 1;
@@ -637,6 +650,18 @@ for l in sys.stdin:
             format!("{worded_differently} worded differently by this tomllib")
         }
     );
+    if !newer_reads.is_empty() {
+        let escapes = newer_reads
+            .iter()
+            .filter(|d| d.contains("\\x") || d.contains("\\e"))
+            .count();
+        eprintln!(
+            "toml: {} docs invalid in TOML 1.0 (argv-gate denies) are read by this TOML 1.1 tomllib, \
+             {escapes} of them with a \\x or \\e escape; first ones: {:?}",
+            newer_reads.len(),
+            &newer_reads[..newer_reads.len().min(3)]
+        );
+    }
     if let Some(w) = older_reads_deep_key {
         let shown = w.split_once(' ').map_or(w.as_str(), |(tag, _)| tag);
         eprintln!(
