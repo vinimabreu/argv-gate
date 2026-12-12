@@ -173,14 +173,14 @@ The gap to the spawn-only row, about 0.78 ms at the median, is argv-gate's own w
 
 ## Limits
 
-- **Tested, not proven.** The differential covers each shell with its default options at large N, and single zsh and bash options at smaller N. Zero divergences in a seeded corpus is evidence, not a proof. Combinations of options, other shell versions (CI adds bash 5 on Linux; locally only bash 3.2 and zsh 5.9 ran), and aliases, functions or a changed `PATH` in the shell that runs the command are not modelled. If that shell defines `python3` as an alias or a function, it runs instead of Python whatever the gate decides.
+- **Tested, not proven.** The differential covers each shell with its default options at large N, and single zsh and bash options at smaller N. Zero divergences in a seeded corpus is evidence, not a proof. Combinations of options, other shell versions (bash 3.2 and 5.3 and zsh 5.9 ran, locally and in CI), and aliases, functions or a changed `PATH` in the shell that runs the command are not modelled. If that shell defines `python3` as an alias or a function, it runs instead of Python whatever the gate decides.
 - **The gate guards sessions that load the project's settings**, as with switchboard. A session started without them has no gate.
 - **Identity comes from Claude Code.** `agent_type` in the payload says which specialist is calling.
 - **An approval is spent when the gate lets the call through**, even if the script then fails.
 - **The TOML reader is a subset.** It covers what a rules file needs (tables, dotted keys, one-line strings, booleans, decimal integers) and denies everything else, so a rules file that switchboard reads can lock argv-gate's desk.
 - **Not a static binary in the strict sense.** It links the system C library dynamically (checked with `otool -L` on macOS); there is no other runtime.
 - **Rust version.** Built and tested with Rust 1.100.1 only. Edition 2024 needs 1.85 or newer; no older toolchain was tried, so no minimum is declared.
-- **CI has not run yet.** Everything above was run on one Mac. The workflow (Linux and macOS, bash 5 on Linux, switchboard at the pinned commit) is in `.github/workflows/ci.yml`.
+- **Two CI runners, as they are today.** The suite passes on GitHub's Linux runner (bash 5.3, zsh 5.9, Python 3.14.4) and macOS runner (bash 3.2, zsh 5.9, Python 3.15.2), with switchboard at the pinned commit. Their first run found three Python differences one Mac could not show, all on the deny side and now in the table above: the key of more than 1,000 parts, UTF-8 mode, and the TOML 1.1 escapes. Runner images change, so a later run may meet another Python.
 
 ## Tests
 
