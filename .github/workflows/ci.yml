@@ -1,0 +1,43 @@
+name: ci
+on:
+  push:
+  pull_request:
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    env:
+      # Every oracle must be present in CI: a missing python3, bash, zsh or switchboard
+      # fails the run instead of skipping the tests that need it.
+      ARGV_GATE_REQUIRE_ORACLES: "1"
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@v4
+      - name: toolchain (the runner's rustup)
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt,clippy
+          rustup default stable
+          rustc --version
+      - name: zsh (Linux runners ship without it)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y zsh
+      - name: shells and Python used as oracles
+        # Linux runners have bash 5; macOS keeps bash 3.2 in /bin.
+        run: |
+          /bin/bash --version | head -1
+          zsh --version
+          python3 --version
+      - name: switchboard, pinned (the Python gate the parity test runs)
+        run: |
+          git clone --quiet https://github.com/vinimabreu/switchboard "$RUNNER_TEMP/switchboard"
+          git -C "$RUNNER_TEMP/switchboard" checkout --quiet 41066fb02ec0e9850deb816fdc3ba7c93573b172
+          echo "SWITCHBOARD_DIR=$RUNNER_TEMP/switchboard" >> "$GITHUB_ENV"
+      - name: cargo fmt --check
+        run: cargo fmt --check
+      - name: cargo clippy --all-targets -- -D warnings
+        run: cargo clippy --all-targets -- -D warnings
+      - name: cargo test --release
+        run: cargo test --release -- --nocapture

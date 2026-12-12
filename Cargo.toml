@@ -1,0 +1,23 @@
+[package]
+name = "argv-gate"
+version = "0.1.0"
+edition = "2024"
+description = "A deny-by-default PreToolUse gate for Claude Code in one std-only binary, a drop-in for switchboard's Python gate."
+license = "MIT"
+repository = "https://github.com/vinimabreu/argv-gate"
+readme = "README.md"
+publish = false
+
+[lib]
+name = "argv_gate"
+path = "src/lib.rs"
+
+[[bin]]
+name = "argv-gate"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
