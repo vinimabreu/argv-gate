@@ -1183,8 +1183,11 @@ fn findings_inputs_against_both_gates() {
 }
 
 /// Under a UTF-8 locale Python decodes stdin strictly, and both gates give the same answer
-/// to invalid UTF-8. Runs where `locale -a` lists en_US.UTF-8 (macOS does; a Linux runner may
-/// not, and then this says so and stops).
+/// to invalid UTF-8, unless Python's UTF-8 mode is on: it is the default from Python 3.15
+/// (PEP 686), and then stdin decodes with surrogateescape under any locale, so Python reads
+/// the bytes and argv-gate refuses them. The test asks that Python which case applies.
+/// Runs where `locale -a` lists en_US.UTF-8 (macOS does; a Linux runner may not, and then
+/// this says so and stops).
 #[test]
 fn invalid_utf8_under_a_utf8_locale_matches() {
     let Some(sb) = switchboard() else { return };
@@ -1201,6 +1204,15 @@ fn invalid_utf8_under_a_utf8_locale_matches() {
         eprintln!("en_US.UTF-8 is not installed here; the locale case is not run");
         return;
     }
+    let utf8_mode = {
+        let probe = Desk::new();
+        let mut cmd = Command::new(&sb.python);
+        cmd.args(["-c", "import sys; print(sys.flags.utf8_mode)"]);
+        sb.env(&mut cmd, &probe.root);
+        cmd.env("LC_ALL", "en_US.UTF-8");
+        let out = cmd.output().unwrap();
+        String::from_utf8_lossy(&out.stdout).trim() == "1"
+    };
     for stdin in [
         b"{\"tool_name\": \"Read\", \"x\": \"\xff\"}".to_vec(),
         b"{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"python3 tools/ledger.py \xc3\"}}"
@@ -1209,8 +1221,18 @@ fn invalid_utf8_under_a_utf8_locale_matches() {
         let (py, rs) = (Desk::new(), Desk::new());
         let po = sb.gate_env(&py.root, &stdin, &[("LC_ALL", "en_US.UTF-8")]);
         let ro = run_hook_binary(&rs.root, &stdin);
-        assert_eq!(po, ro);
         assert_eq!(decision(&ro).1, "Gate error, denied: UnicodeDecodeError");
+        if utf8_mode {
+            assert_eq!(decision(&po).0, "allow", "{po}");
+        } else {
+            assert_eq!(po, ro);
+        }
     }
-    eprintln!("invalid UTF-8 under LC_ALL=en_US.UTF-8: both gates deny with the same answer");
+    if utf8_mode {
+        eprintln!(
+            "invalid UTF-8 under LC_ALL=en_US.UTF-8: Python's UTF-8 mode is on, Python reads it, argv-gate denies (documented)"
+        );
+    } else {
+        eprintln!("invalid UTF-8 under LC_ALL=en_US.UTF-8: both gates deny with the same answer");
+    }
 }

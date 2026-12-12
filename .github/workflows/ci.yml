@@ -40,4 +40,4 @@ jobs:
       - name: cargo clippy --all-targets -- -D warnings
         run: cargo clippy --all-targets -- -D warnings
       - name: cargo test --release
-        run: cargo test --release -- --nocapture
+        run: cargo test --release --no-fail-fast -- --nocapture

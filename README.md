@@ -120,10 +120,11 @@ invalid UTF-8 under LC_ALL=en_US.UTF-8: both gates deny with the same answer
 | `'a''b'`, `--by==ls`, `a=:=ls`, `a=":"=ls` for an `allow` or `approve` script | allow, or for an `approve` script whatever the approval lookup answers: allow when granted, "Approval required", "already ran once", "was approved for different arguments", or a Gate error | deny (FINDINGS.md). The check runs after the rules lookup and before the approval lookup, so it never spends or opens an approval; the audit line has no `approval` field |
 | Rules file with arrays, inline tables, floats, dates, multi-line strings | read | deny every script: "rules file uses TOML that argv-gate does not read: ..." |
 | JSON payload with a lone surrogate escape, or nested deeper than 512 | read | treated as unreadable, so the call is denied |
-| Invalid TOML, on a Python older than 3.14 | that `tomllib`'s error text | the error text of Python 3.14's `tomllib`, which an older version may word differently (both deny with the same prefix) |
+| Invalid TOML, on a Python other than 3.14 | that `tomllib`'s error text | the error text of Python 3.14's `tomllib`, which an older version may word differently (both deny with the same prefix) |
 | A non-string `tool_name`, `agent_type` or `command`, or a rules-file key or value, that Python would print with `repr()` and that holds a character above U+00FF | `repr()` escapes the characters it considers unprintable (U+2028 becomes `\u2028`) | prints the character itself, since it carries no Unicode tables above U+00FF. Only text changes (a reason, the audit `agent` field, the `requested_by` of a pending approval record), never a decision, and such an `agent_type` never confirms a `--by`/`--from` claim |
 | A project path that is not valid UTF-8 (possible on Linux; macOS refuses such names) | works | "Gate error, denied: project path is not valid UTF-8". Not exercised by the parity test, since it runs on macOS |
-| Invalid UTF-8 on stdin, with no locale, `LANG=C` or `LC_ALL=C.UTF-8` (checked on macOS with Python 3.14) | reads it with surrogateescape and decides as usual (`{"tool_name": "Read", "x": "\xff"}` is allowed and audited) | "Gate error, denied: UnicodeDecodeError", with no audit line. Under `pt_BR.UTF-8` or `en_US.UTF-8` Python answers the same |
+| A rules-file key of more than 1,000 parts, on a Python whose `tomllib` reads it (3.14.4, on the Linux CI runner, does; 3.14.7 raises `RecursionError`) | reads it and goes on to the rules checks | "Gate error, denied: RecursionError", the answer of the newer `tomllib` |
+| Invalid UTF-8 on stdin, with no locale, `LANG=C` or `LC_ALL=C.UTF-8` (checked on macOS with Python 3.14), or under any locale on a Python with UTF-8 mode on, the default from Python 3.15 (seen on the macOS CI runner with 3.15.2) | reads it with surrogateescape and decides as usual (`{"tool_name": "Read", "x": "\xff"}` is allowed and audited) | "Gate error, denied: UnicodeDecodeError", with no audit line. Under `pt_BR.UTF-8` or `en_US.UTF-8` with UTF-8 mode off, Python answers the same |
 | An approval record holding a lone surrogate escape or nesting deeper than 512 | reads it: a granted one is spent (allow), a used one is "already ran once" | "The approval record for A-... holds JSON argv-gate does not read (...). Do not retry. Report it.", and the record stays where it is |
 | `CLAUDE_PROJECT_DIR` unset | the switchboard checkout | the current directory (the hook line `cd`s there first) |
 | An internal panic | (no equivalent) | "Gate error, denied: internal error" |
@@ -208,7 +209,7 @@ What they print (`-- --nocapture`):
 ```
 sha256: 600 inputs agree with hashlib
 shlex: 6000 inputs agree (3214 split, 2786 errors)
-toml (Python 3.14): 5003 docs; 1068 read the same as tomllib, 3315 invalid for both (same message, compared exactly), 603 outside the subset (137 of those valid for tomllib)
+toml (Python 3.14.7): 5003 docs; 1068 read the same as tomllib, 3315 invalid for both (same message, compared exactly), 603 outside the subset (137 of those valid for tomllib)
 json: 4008 docs; 2206 read the same as Python (2170 with str() compared), 1398 rejected by both, 377 refused here on purpose (lone surrogate or depth > 512)
 repr: 2131 of 4000 strings rendered exactly and equal to Python
 shell differential: seed 20261212, 6492 generated, 3000 allowed and run in each of GNU bash, version 3.2.57(1)-release (arm64-apple-darwin26) | zsh 5.9 (arm64-apple-darwin26.0) (2.7s), 0 divergences

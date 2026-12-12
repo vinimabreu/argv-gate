@@ -549,7 +549,7 @@ fn toml_reader_matches_tomllib() {
     let stdin: String = docs.iter().map(|s| hex(s.as_bytes()) + "\n").collect();
     let code = r#"
 import sys, tomllib, json
-print('VERSION', '%d.%d' % sys.version_info[:2])
+print('VERSION', '%d.%d.%d' % sys.version_info[:3])
 for l in sys.stdin:
     s = bytes.fromhex(l.strip()).decode()
     try:
@@ -568,13 +568,10 @@ for l in sys.stdin:
     let mut want = py_lines(&py, code, &stdin);
     let version = want.remove(0);
     let version = version.strip_prefix("VERSION ").unwrap().to_string();
-    // The error texts were taken from Python 3.14's tomllib. An older tomllib may word some
+    // The error texts were taken from Python 3.14's tomllib. Another version may word some
     // of them differently; there only the verdict (valid, invalid) is compared, and the
     // count of differing texts is printed.
-    let exact = version
-        .split_once('.')
-        .and_then(|(_, m)| m.parse::<u32>().ok())
-        >= Some(14);
+    let exact = version.starts_with("3.14.");
     let mut worded_differently = 0;
     let mut older_reads_deep_key: Option<String> = None;
     assert_eq!(want.len(), docs.len());
@@ -614,17 +611,18 @@ for l in sys.stdin:
                 unsupported += 1;
                 unsupported_py_ok += usize::from(tag == "OK");
             }
-            // A key of more than 1000 parts: Python 3.14's tomllib raises RecursionError
-            // (MAX_KEY_PARTS). An older tomllib reads it; argv-gate refuses it either way.
-            Err(toml::Error::Recursion) if exact => {
-                assert_eq!(w, "RAISED RecursionError", "{doc:?}")
-            }
+            // A key of more than 1000 parts: tomllib raises RecursionError from a 3.14
+            // bugfix release on (3.14.7 does), and an earlier one reads it (3.14.4 does).
+            // Decided by what this Python answered, not by its version number; argv-gate
+            // refuses the key either way.
             Err(toml::Error::Recursion) => {
                 assert!(
                     tag == "OK" || tag == "DEEP" || w == "RAISED RecursionError",
                     "{doc:?}: {w}"
                 );
-                older_reads_deep_key = Some(w.clone())
+                if w != "RAISED RecursionError" {
+                    older_reads_deep_key = Some(w.clone())
+                }
             }
             Err(toml::Error::IntTooLong) => assert_eq!(w, "RAISED ValueError", "{doc:?}"),
         }
@@ -636,7 +634,7 @@ for l in sys.stdin:
         if exact {
             "same message, compared exactly".to_string()
         } else {
-            format!("{worded_differently} worded differently by this older tomllib")
+            format!("{worded_differently} worded differently by this tomllib")
         }
     );
     if let Some(w) = older_reads_deep_key {
