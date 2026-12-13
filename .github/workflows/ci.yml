@@ -2,6 +2,18 @@ name: ci
 on:
   push:
   pull_request:
+  # A manual run takes the shell differential's seed and size, so a large corpus can run on the
+  # runners' shells (bash 5 on Linux) without changing the defaults every push uses.
+  workflow_dispatch:
+    inputs:
+      fuzz_seed:
+        description: ARGV_GATE_FUZZ_SEED (empty = the default seed)
+        required: false
+        default: ""
+      fuzz_n:
+        description: ARGV_GATE_FUZZ_N, allowed commands per shell (empty = 3000)
+        required: false
+        default: ""
 jobs:
   test:
     runs-on: ${{ matrix.os }}
@@ -14,6 +26,9 @@ jobs:
       # fails the run instead of skipping the tests that need it.
       ARGV_GATE_REQUIRE_ORACLES: "1"
       CARGO_TERM_COLOR: always
+      # Empty outside a manual run; an empty value falls back to the default.
+      ARGV_GATE_FUZZ_SEED: ${{ inputs.fuzz_seed }}
+      ARGV_GATE_FUZZ_N: ${{ inputs.fuzz_n }}
     steps:
       - uses: actions/checkout@v4
       - name: toolchain (the runner's rustup)
