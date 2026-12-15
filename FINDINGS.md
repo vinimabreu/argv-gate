@@ -6,18 +6,27 @@ by the oracle setup the tests use: `python3` replaced by `printf '%s\0'`, an emp
 the working directory, the environment cleared to `PATH=/usr/bin:/bin` and a `HOME` that does
 not exist.
 
-Shells: GNU bash 3.2.57(1)-release (arm64-apple-darwin26) and zsh 5.9 (arm64-apple-darwin26.0).
+Shells: GNU bash 3.2.57(1)-release (arm64-apple-darwin26) and zsh 5.9 (arm64-apple-darwin26.0) on this
+Mac. The default-options runs below were repeated on GitHub's Linux runner, with GNU bash
+5.3.9(1)-release (x86_64-pc-linux-gnu) and zsh 5.9 (x86_64-ubuntu-linux-gnu).
 
 ## With default shell options: no divergence
 
 Every command the gate allows was run through bash and zsh, and the argv each shell built
 was compared with the argv the gate read and logged.
 
-| seed | commands generated | allowed, run in each shell | divergences |
-|---|---|---|---|
-| 20261212 (the default) | 107,654 | 50,000 | 0 |
-| 1 | 108,494 | 50,000 | 0 |
-| 2 | 107,499 | 50,000 | 0 |
+| seed | commands generated | allowed, run in each shell | divergences, this Mac (bash 3.2.57) | divergences, Linux CI (bash 5.3.9) |
+|---|---|---|---|---|
+| 20261212 (the default) | 107,654 | 50,000 | 0 | 0 |
+| 1 | 108,494 | 50,000 | 0 | 0 |
+| 2 | 107,499 | 50,000 | 0 | 0 |
+
+The Linux column is a manual run of the CI with `fuzz_seed` set to each seed and
+`fuzz_n=50000` (runs 49141854894, 49141857601 and 49141860235, 2026-12-13). Each seed
+generated the same number of commands there as on the Mac, so it is the same corpus: the
+generator and the gate's decisions do not depend on the system, only the shells reading the
+commands do. Each seed took 45 to 65 s on that runner. The macOS runner (bash 3.2.57, zsh 5.9)
+ran the same three seeds in the same runs, also with 0 divergences.
 
 These runs are with the fix below in place. Before it, the same three seeds also gave 0
 divergences at N=50,000 (87,168, 87,751 and 86,853 generated): the two findings below only
